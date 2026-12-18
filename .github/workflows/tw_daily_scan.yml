@@ -2,8 +2,8 @@ name: Daily TW Stock Momentum & Volume Scan
 
 on:
   schedule:
-    # 台灣時間（UTC+8）週一至週五 14:30（台股盤後結算完成）= UTC 週一至週五 06:30
-    - cron: '30 6 * * 1-5'
+    # 台灣時間（UTC+8）週一至週五 16:00（台股盤後結算完成）= UTC 週一至週五 06:30
+    - cron: '0 8 * * 1-5'
   workflow_dispatch:
 
 permissions:
