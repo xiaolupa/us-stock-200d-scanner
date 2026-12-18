@@ -1,26 +1,31 @@
 #!/usr/bin/env python3
 """
-S&P 500 每日 200 日收盤新高篩選與 GICS 類股強勢度統計腳本
-===========================================================
+S&P 500 每日 200 日收盤新高篩選、GICS 類股強勢度統計與台股供應鏈對照腳本
+=========================================================================
 功能：
 1. 自動抓取（並快取）S&P 500 成分股與 GICS 11 大產業／細分行業分類。
 2. 透過 yfinance 分批下載近一年還原收盤價（Adjusted Close）與成交量。
 3. 篩選出最新交易日收盤價創 200 個交易日新高的個股。
 4. 統計 GICS 大分類（Sector）與細分行業（Sub-Industry）的創高家數與創高比例（Breadth %）。
-5. 預留台股供應鏈／概念股對照表（tw_mapping.csv）掛載介面，並將每日結果存檔與累積歷史紀錄。
+5. 採三層架構對照台股供應鏈與概念股：
+   - 第一層：tw_mapping.csv 內人工維護的核心美股（Symbol）
+   - 第二層：output/tw_ai_cache.csv 快取；若未收錄且有設定 GEMINI_API_KEY，自動呼叫 Gemini API 批次補全並寫入快取
+   - 第三層：tw_mapping.csv 內的 GICS 細分行業（GICS_Sub_Industry）保底對照
 
 安裝必要套件：
     pip install pandas yfinance requests lxml
 
 執行方式：
-    python sp500_200d_high_scanner.py
-    python sp500_200d_high_scanner.py --lookback 200 --min-dollar-vol 20 --tw-map tw_mapping.csv
+    python sp500_200d_high_scanner.py --tw-map tw_mapping.csv
+    GEMINI_API_KEY=你的金鑰 python sp500_200d_high_scanner.py --tw-map tw_mapping.csv
 """
 
 from __future__ import annotations
 
 import argparse
 import io
+import json
+import os
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -31,6 +36,7 @@ import requests
 import yfinance as yf
 
 WIKI_SP500_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 HTTP_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -108,7 +114,6 @@ def download_price_history(
                 close_df = data.xs("Close", axis=1, level=-1).copy()
                 vol_df = data.xs("Volume", axis=1, level=-1).copy()
         else:
-            # 僅單一標的時，yfinance 回傳單層欄位
             ticker_name = batch[0]
             close_df = data[["Close"]].rename(columns={"Close": ticker_name})
             vol_df = data[["Volume"]].rename(columns={"Volume": ticker_name})
@@ -124,7 +129,6 @@ def download_price_history(
 
     all_close = pd.concat(close_frames, axis=1)
     all_vol = pd.concat(vol_frames, axis=1)
-    # 去除重複欄位並依日期排序
     all_close = all_close.loc[:, ~all_close.columns.duplicated()].sort_index()
     all_vol = all_vol.loc[:, ~all_vol.columns.duplicated()].sort_index()
     return all_close, all_vol
@@ -160,7 +164,6 @@ def screen_n_day_highs(
         prev_high = float(window_close.iloc[:-1].max())
         window_max = float(window_close.max())
 
-        # 計算近 20 日平均成交額（百萬美元）
         avg_dollar_vol_m = 0.0
         if symbol in vol_df.columns:
             s_vol = vol_df[symbol].reindex(s_close.index).fillna(0.0)
@@ -172,7 +175,6 @@ def screen_n_day_highs(
 
         valid_symbols.append(symbol)
 
-        # 判斷是否創 lookback_days 日收盤新高（加入微小浮點容差）
         if latest_close >= window_max - 1e-9:
             ret_1d_pct = ((latest_close / prev_close) - 1.0) * 100.0 if prev_close > 0 else 0.0
             breakout_pct = ((latest_close / prev_high) - 1.0) * 100.0 if prev_high > 0 else 0.0
@@ -218,29 +220,198 @@ def screen_n_day_highs(
     return valid_universe, new_high_df
 
 
-def attach_tw_mapping(new_high_df: pd.DataFrame, tw_map_path: Optional[Path]) -> pd.DataFrame:
+def query_gemini_tw_mapping(
+    missing_rows: List[Dict[str, str]],
+    api_key: str,
+    model: str = "gemini-2.5-flash",
+    batch_size: int = 15,
+) -> List[Dict[str, str]]:
     """
-    若提供台股對照表 CSV，自動將對應台股族群與個股併入結果。
-    建議 CSV 欄位：
-      - 依個股對照：Symbol, TW_Theme, TW_Stocks
-      - 或依細分行業對照：GICS_Sub_Industry, TW_Theme, TW_Stocks
+    透過 Gemini REST API 批次查詢美股對應的台股供應鏈或同業概念股。
+    無須額外安裝 SDK，直接使用 requests 呼叫並要求嚴格回傳 JSON。
     """
-    if tw_map_path is None or not tw_map_path.exists() or new_high_df.empty:
+    url = f"{GEMINI_API_BASE}/{model}:generateContent"
+    all_results: List[Dict[str, str]] = []
+    today_str = datetime.now().strftime("%Y-%m-%d")
+
+    for idx in range(0, len(missing_rows), batch_size):
+        batch = missing_rows[idx : idx + batch_size]
+        stock_lines = "\n".join(
+            f"- {r['Symbol']} | {r['Security']} | {r['GICS_Sector']} / {r['GICS_Sub_Industry']}"
+            for r in batch
+        )
+
+        prompt = (
+            "你是熟悉美股與台股供應鏈及同業比價關係的台股研究員。\n"
+            "請針對以下美股清單，逐一提供最相關的台股族群名稱（TW_Theme）、"
+            "3 至 5 檔最具代表性的台灣上市櫃股票（TW_Stocks，格式為「代號 名稱」，以「 / 」分隔），"
+            "以及一句簡短關聯說明（Notes，註明屬於直接供應鏈或同業比價）。\n"
+            "若該美股與台灣無明顯直接供應鏈，請列出台灣最相關的同產業指標股；切勿捏造不存在的台股代號。\n"
+            "請嚴格回傳 JSON 陣列，每個物件包含鍵值：Symbol, TW_Theme, TW_Stocks, Notes。\n\n"
+            f"美股清單：\n{stock_lines}"
+        )
+
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.2,
+                "responseMimeType": "application/json",
+            },
+        }
+
+        try:
+            print(f"[INFO] 呼叫 Gemini API（{model}）補全 {len(batch)} 檔美股之台股關聯...")
+            resp = requests.post(
+                url,
+                params={"key": api_key},
+                json=payload,
+                timeout=60,
+            )
+            resp.raise_for_status()
+            body = resp.json()
+            raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
+            parsed = json.loads(raw_text)
+            if isinstance(parsed, dict):
+                parsed = [parsed]
+
+            for item in parsed:
+                sym = str(item.get("Symbol", "")).strip()
+                if not sym:
+                    continue
+                all_results.append(
+                    {
+                        "Symbol": sym,
+                        "TW_Theme": str(item.get("TW_Theme", "")).strip(),
+                        "TW_Stocks": str(item.get("TW_Stocks", "")).strip(),
+                        "Notes": str(item.get("Notes", "")).strip(),
+                        "Updated_At": today_str,
+                        "Needs_Review": "Y",
+                    }
+                )
+        except Exception as exc:
+            print(f"[WARN] Gemini API 查詢批次失敗（將改用 GICS 細分行業保底）：{exc}")
+
+        if idx + batch_size < len(missing_rows):
+            time.sleep(1.0)
+
+    return all_results
+
+
+def load_ai_cache(ai_cache_path: Path) -> pd.DataFrame:
+    """讀取本地 AI 台股對照快取檔。"""
+    cols = ["Symbol", "TW_Theme", "TW_Stocks", "Notes", "Updated_At", "Needs_Review"]
+    if ai_cache_path.exists():
+        df = pd.read_csv(ai_cache_path, dtype=str).fillna("")
+        for c in cols:
+            if c not in df.columns:
+                df[c] = ""
+        return df[cols].drop_duplicates("Symbol", keep="last").reset_index(drop=True)
+    return pd.DataFrame(columns=cols)
+
+
+def save_ai_cache(ai_cache_path: Path, cache_df: pd.DataFrame, new_items: List[Dict[str, str]]) -> pd.DataFrame:
+    """將新查到的 AI 對照結果合併並寫回快取檔。"""
+    if not new_items:
+        return cache_df
+
+    new_df = pd.DataFrame(new_items)
+    combined = pd.concat([cache_df, new_df], ignore_index=True)
+    combined = combined.drop_duplicates("Symbol", keep="last").sort_values("Symbol").reset_index(drop=True)
+    ai_cache_path.parent.mkdir(parents=True, exist_ok=True)
+    combined.to_csv(ai_cache_path, index=False, encoding="utf-8-sig")
+    print(f"[INFO] 已將 {len(new_items)} 筆新查詢結果寫入 AI 快取：{ai_cache_path}")
+    return combined
+
+
+def attach_tw_mapping(
+    new_high_df: pd.DataFrame,
+    tw_map_path: Optional[Path],
+    ai_cache_path: Path,
+    enable_ai: bool = True,
+    gemini_model: str = "gemini-2.5-flash",
+) -> pd.DataFrame:
+    """
+    三層台股對照邏輯：
+      1. 優先比對 tw_mapping.csv 中的人工核心美股（Symbol）；
+      2. 未命中者查詢 output/tw_ai_cache.csv；若快取也沒有且已設定 GEMINI_API_KEY，自動呼叫 Gemini API 補全並寫入快取；
+      3. 仍未命中者，退回 tw_mapping.csv 的 GICS_Sub_Industry 細分行業保底對照。
+    """
+    if new_high_df.empty:
         return new_high_df
 
-    tw_df = pd.read_csv(tw_map_path)
     result = new_high_df.copy()
+    result["TW_Theme"] = ""
+    result["TW_Stocks"] = ""
+    result["TW_Match_Level"] = ""
 
-    if "Symbol" in tw_df.columns:
-        cols = [c for c in ["Symbol", "TW_Theme", "TW_Stocks"] if c in tw_df.columns]
-        result = result.merge(tw_df[cols].drop_duplicates("Symbol"), on="Symbol", how="left")
-    elif "GICS_Sub_Industry" in tw_df.columns:
-        cols = [c for c in ["GICS_Sub_Industry", "TW_Theme", "TW_Stocks"] if c in tw_df.columns]
-        result = result.merge(
-            tw_df[cols].drop_duplicates("GICS_Sub_Industry"),
-            on="GICS_Sub_Industry",
-            how="left",
+    tw_df = pd.DataFrame()
+    if tw_map_path is not None and tw_map_path.exists():
+        tw_df = pd.read_csv(tw_map_path, dtype=str).fillna("")
+
+    # 第一層：tw_mapping.csv 人工核心個股對照
+    if not tw_df.empty and "Symbol" in tw_df.columns:
+        sym_rows = tw_df[tw_df["Symbol"].str.strip() != ""].drop_duplicates("Symbol")
+        sym_theme = dict(zip(sym_rows["Symbol"].str.strip(), sym_rows.get("TW_Theme", "")))
+        sym_stocks = dict(zip(sym_rows["Symbol"].str.strip(), sym_rows.get("TW_Stocks", "")))
+        hit_sym = result["Symbol"].isin(sym_stocks)
+        result.loc[hit_sym, "TW_Theme"] = result.loc[hit_sym, "Symbol"].map(sym_theme)
+        result.loc[hit_sym, "TW_Stocks"] = result.loc[hit_sym, "Symbol"].map(sym_stocks)
+        result.loc[hit_sym, "TW_Match_Level"] = "個股"
+
+    # 第二層：AI 快取 ＋ Gemini API 自動補全
+    ai_cache_df = load_ai_cache(ai_cache_path)
+    cached_syms = set(ai_cache_df["Symbol"].str.strip()) if not ai_cache_df.empty else set()
+
+    unmatched_mask = result["TW_Match_Level"] == ""
+    missing_for_ai = result.loc[unmatched_mask & (~result["Symbol"].isin(cached_syms))]
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if enable_ai and not missing_for_ai.empty:
+        if api_key:
+            missing_rows = missing_for_ai[
+                ["Symbol", "Security", "GICS_Sector", "GICS_Sub_Industry"]
+            ].to_dict(orient="records")
+            new_ai_items = query_gemini_tw_mapping(
+                missing_rows=missing_rows,
+                api_key=api_key,
+                model=gemini_model,
+            )
+            ai_cache_df = save_ai_cache(ai_cache_path, ai_cache_df, new_ai_items)
+        else:
+            print(
+                f"[INFO] 尚有 {len(missing_for_ai)} 檔創高美股未收錄於個股表，未偵測到 GEMINI_API_KEY，改以 GICS 細分行業保底。"
+            )
+
+    if not ai_cache_df.empty:
+        ai_theme = dict(zip(ai_cache_df["Symbol"].str.strip(), ai_cache_df["TW_Theme"]))
+        ai_stocks = dict(zip(ai_cache_df["Symbol"].str.strip(), ai_cache_df["TW_Stocks"]))
+        hit_ai = (result["TW_Match_Level"] == "") & (result["Symbol"].isin(ai_stocks))
+        result.loc[hit_ai, "TW_Theme"] = result.loc[hit_ai, "Symbol"].map(ai_theme)
+        result.loc[hit_ai, "TW_Stocks"] = result.loc[hit_ai, "Symbol"].map(ai_stocks)
+        result.loc[hit_ai, "TW_Match_Level"] = "AI快取"
+
+    # 第三層：tw_mapping.csv 的 GICS 細分行業保底對照
+    if not tw_df.empty and "GICS_Sub_Industry" in tw_df.columns:
+        if "Symbol" in tw_df.columns:
+            sub_rows = tw_df[
+                (tw_df["Symbol"].str.strip() == "")
+                & (tw_df["GICS_Sub_Industry"].str.strip() != "")
+            ].drop_duplicates("GICS_Sub_Industry")
+        else:
+            sub_rows = tw_df[tw_df["GICS_Sub_Industry"].str.strip() != ""].drop_duplicates(
+                "GICS_Sub_Industry"
+            )
+        sub_theme = dict(
+            zip(sub_rows["GICS_Sub_Industry"].str.strip(), sub_rows.get("TW_Theme", ""))
         )
+        sub_stocks = dict(
+            zip(sub_rows["GICS_Sub_Industry"].str.strip(), sub_rows.get("TW_Stocks", ""))
+        )
+        hit_sub = (result["TW_Match_Level"] == "") & (result["GICS_Sub_Industry"].isin(sub_stocks))
+        result.loc[hit_sub, "TW_Theme"] = result.loc[hit_sub, "GICS_Sub_Industry"].map(sub_theme)
+        result.loc[hit_sub, "TW_Stocks"] = result.loc[hit_sub, "GICS_Sub_Industry"].map(sub_stocks)
+        result.loc[hit_sub, "TW_Match_Level"] = "細分行業"
+
     return result
 
 
@@ -306,7 +477,7 @@ def append_history(history_path: Path, trade_date: str, sector_summary: pd.DataF
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="S&P 500 每日 200 日收盤新高與 GICS 類股強勢度統計"
+        description="S&P 500 每日 200 日收盤新高、GICS 類股強勢度統計與台股對照"
     )
     parser.add_argument(
         "--lookback",
@@ -330,7 +501,24 @@ def parse_args() -> argparse.Namespace:
         "--tw-map",
         type=Path,
         default=None,
-        help="選填：台股對照表 CSV 路徑（含 Symbol 或 GICS_Sub_Industry 欄位）",
+        help="選填：台股對照表 CSV 路徑（含 Symbol 與 GICS_Sub_Industry 欄位）",
+    )
+    parser.add_argument(
+        "--ai-cache",
+        type=Path,
+        default=None,
+        help="選填：Gemini API 查詢快取 CSV 路徑（預設：<output-dir>/tw_ai_cache.csv）",
+    )
+    parser.add_argument(
+        "--gemini-model",
+        type=str,
+        default=os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
+        help="Gemini API 模型名稱（預設：gemini-2.5-flash）",
+    )
+    parser.add_argument(
+        "--no-ai",
+        action="store_true",
+        help="停用 Gemini API 自動補全，僅使用本地 tw_mapping.csv 與既有快取",
     )
     parser.add_argument(
         "--refresh-cache",
@@ -343,6 +531,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     cache_path = args.output_dir / "sp500_gics_cache.csv"
+    ai_cache_path = args.ai_cache or (args.output_dir / "tw_ai_cache.csv")
 
     # 1. 取得成分股與 GICS 分類
     constituents = fetch_sp500_constituents(
@@ -358,7 +547,7 @@ def main() -> None:
         pause_sec=1.0,
     )
 
-    # 3. 篩選 200 日收盤新高
+    # 3. 篩選 200 日收盤新高並執行三層台股對照
     valid_universe, new_high_df = screen_n_day_highs(
         constituents=constituents,
         close_df=close_df,
@@ -366,7 +555,13 @@ def main() -> None:
         lookback_days=args.lookback,
         min_dollar_vol_m=args.min_dollar_vol,
     )
-    new_high_df = attach_tw_mapping(new_high_df, args.tw_map)
+    new_high_df = attach_tw_mapping(
+        new_high_df=new_high_df,
+        tw_map_path=args.tw_map,
+        ai_cache_path=ai_cache_path,
+        enable_ai=not args.no_ai,
+        gemini_model=args.gemini_model,
+    )
 
     # 4. 統計 GICS 大分類（11 產業）與細分行業強勢度
     sector_summary = build_gics_summary(
@@ -399,7 +594,7 @@ def main() -> None:
     )
     append_history(args.output_dir / "sector_breadth_history.csv", trade_date, sector_summary)
 
-    # 6. 終端機列印重點摘要
+    # 6. 終端機列印重點摘要（GitHub Actions Log 可直接閱讀）
     total_valid = len(valid_universe)
     total_highs = len(new_high_df)
     market_ratio = (total_highs / total_valid * 100.0) if total_valid else 0.0
@@ -432,6 +627,19 @@ def main() -> None:
                 ]
             ].to_string(index=False)
         )
+
+    print("\n【今日創高美股與台股供應鏈對照（前 25 檔）】")
+    if new_high_df.empty:
+        print("今日無創高個股。")
+    else:
+        show_cols = [
+            "Symbol",
+            "GICS_Sub_Industry",
+            "TW_Match_Level",
+            "TW_Theme",
+            "TW_Stocks",
+        ]
+        print(new_high_df[show_cols].head(25).to_string(index=False))
 
     print(f"\n[DONE] 完整報表已輸出至：{daily_dir.resolve()}")
 
