@@ -37,6 +37,8 @@ import yfinance as yf
 
 WIKI_SP500_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+LINE_PUSH_URL = "https://api.line.me/v2/bot/message/push"
+LINE_BROADCAST_URL = "https://api.line.me/v2/bot/message/broadcast"
 HTTP_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -504,6 +506,102 @@ def append_history(history_path: Path, trade_date: str, sector_summary: pd.DataF
     combined.to_csv(history_path, index=False, encoding="utf-8-sig")
 
 
+def build_line_message(
+    trade_date: str,
+    lookback_days: int,
+    total_valid: int,
+    sector_summary: pd.DataFrame,
+    subindustry_summary: pd.DataFrame,
+    new_high_df: pd.DataFrame,
+    max_stocks: int = 15,
+) -> str:
+    """組合適合手機閱讀的 LINE 每日看盤推播訊息（自動控制於 5,000 字內）。"""
+    total_highs = len(new_high_df)
+    ratio = (total_highs / total_valid * 100.0) if total_valid else 0.0
+
+    lines: List[str] = [
+        f"📈 美股 S&P 500 創 {lookback_days} 日新高快報",
+        f"交易日：{trade_date}",
+        f"創高家數：{total_highs} / {total_valid} 檔（占比 {ratio:.2f}%）",
+    ]
+
+    if new_high_df.empty:
+        lines.append("\n今日無符合條件的創高個股。")
+        return "\n".join(lines)
+
+    # 1. 最強 GICS 大產業 Top 3
+    top_sectors = sector_summary[sector_summary["New_High_Count"] > 0].head(3)
+    lines.append("\n🔥 強勢大產業 Top 3")
+    for idx, row in enumerate(top_sectors.itertuples(index=False), start=1):
+        lines.append(
+            f"{idx}. {row.GICS_Sector}：{row.New_High_Count}/{row.Total_Count} 檔（{row.New_High_Ratio_Pct:.1f}%）"
+        )
+
+    # 2. 最強 GICS 細分行業 Top 5
+    top_subs = subindustry_summary[subindustry_summary["New_High_Count"] > 0].head(5)
+    lines.append("\n🏆 強勢細分行業 Top 5")
+    for idx, row in enumerate(top_subs.itertuples(index=False), start=1):
+        lines.append(
+            f"{idx}. {row.GICS_Sub_Industry}（{row.New_High_Count}/{row.Total_Count}, {row.New_High_Ratio_Pct:.1f}%）\n   美股：{row.Tickers}"
+        )
+
+    # 3. 創高美股與對應台股供應鏈
+    lines.append(f"\n🇹🇼 創高美股與台股關聯（顯示前 {min(total_highs, max_stocks)} 檔）")
+    for row in new_high_df.head(max_stocks).itertuples(index=False):
+        theme = getattr(row, "TW_Theme", "") or ""
+        stocks = getattr(row, "TW_Stocks", "") or ""
+        level = getattr(row, "TW_Match_Level", "") or ""
+        if stocks:
+            tag = f"[{level}] " if level else ""
+            lines.append(f"• {row.Symbol}（{row.GICS_Sub_Industry}）\n  {tag}{theme}：{stocks}")
+        else:
+            lines.append(f"• {row.Symbol}（{row.GICS_Sub_Industry}）")
+
+    if total_highs > max_stocks:
+        lines.append(f"\n…其餘 {total_highs - max_stocks} 檔請至 GitHub output/{trade_date}/new_high_stocks.csv 查看。")
+
+    msg = "\n".join(lines)
+    if len(msg) > 4800:
+        msg = msg[:4780] + "\n…（訊息過長已截斷，完整明細請見 GitHub CSV）"
+    return msg
+
+
+def send_line_message(text: str) -> None:
+    """
+    透過 LINE Messaging API 發送每日快報：
+      - 若設定 LINE_CHANNEL_ACCESS_TOKEN 與 LINE_USER_ID：精準推播給指定用戶（Push）
+      - 若僅設定 LINE_CHANNEL_ACCESS_TOKEN：群發給官方帳號所有好友（Broadcast）
+    """
+    token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
+    user_id = os.environ.get("LINE_USER_ID", "").strip()
+
+    if not token:
+        print("[INFO] 未偵測到 LINE_CHANNEL_ACCESS_TOKEN，略過 LINE 推播。")
+        return
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+    messages = [{"type": "text", "text": text}]
+
+    if user_id:
+        url = LINE_PUSH_URL
+        payload = {"to": user_id, "messages": messages}
+        mode = "Push"
+    else:
+        url = LINE_BROADCAST_URL
+        payload = {"messages": messages}
+        mode = "Broadcast"
+
+    try:
+        resp = requests.post(url, headers=headers, json=payload, timeout=20)
+        resp.raise_for_status()
+        print(f"[INFO] LINE 推播成功（模式：{mode}）！")
+    except Exception as exc:
+        print(f"[WARN] LINE 推播失敗：{exc}")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="S&P 500 每日 200 日收盤新高、GICS 類股強勢度統計與台股對照"
@@ -548,6 +646,11 @@ def parse_args() -> argparse.Namespace:
         "--no-ai",
         action="store_true",
         help="停用 Gemini API 自動補全，僅使用本地 tw_mapping.csv 與既有快取",
+    )
+    parser.add_argument(
+        "--no-line",
+        action="store_true",
+        help="停用 LINE 每日推播",
     )
     parser.add_argument(
         "--refresh-cache",
@@ -669,6 +772,18 @@ def main() -> None:
             "TW_Stocks",
         ]
         print(new_high_df[show_cols].head(25).to_string(index=False))
+
+    # 7. 發送 LINE 每日看盤推播
+    if not args.no_line:
+        line_text = build_line_message(
+            trade_date=trade_date,
+            lookback_days=args.lookback,
+            total_valid=total_valid,
+            sector_summary=sector_summary,
+            subindustry_summary=subindustry_summary,
+            new_high_df=new_high_df,
+        )
+        send_line_message(line_text)
 
     print(f"\n[DONE] 完整報表已輸出至：{daily_dir.resolve()}")
 
