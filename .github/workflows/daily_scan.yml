@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  # 授權將每日產出的 output/ CSV 自動存回專案
+  # 授權將每日產出的 output/ CSV（含 tw_ai_cache.csv）自動存回專案
   contents: write
 
 jobs:
@@ -31,6 +31,8 @@ jobs:
           pip install pandas yfinance requests lxml
 
       - name: Run S&P 500 200D high scanner
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           if [ -f "tw_mapping.csv" ]; then
             python sp500_200d_high_scanner.py --tw-map tw_mapping.csv
