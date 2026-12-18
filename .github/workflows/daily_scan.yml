@@ -33,6 +33,7 @@ jobs:
       - name: Run S&P 500 200D high scanner
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.8-flash
         run: |
           if [ -f "tw_mapping.csv" ]; then
             python sp500_200d_high_scanner.py --tw-map tw_mapping.csv
