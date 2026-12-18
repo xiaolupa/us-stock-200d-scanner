@@ -2,8 +2,8 @@ name: Daily TW MA Squeeze & 200D High Scan
 
 on:
   schedule:
-    # 台灣時間（UTC+8）週一至週五 14:40 = UTC 週一至週五 06:40
-    - cron: '40 6 * * 1-5'
+    # 台灣時間（UTC+8）週一至週五 15:30 = UTC 週一至週五 06:40
+    - cron: '30 7 * * 1-5'
   workflow_dispatch:
 
 permissions:
