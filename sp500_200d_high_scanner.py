@@ -223,14 +223,13 @@ def screen_n_day_highs(
 def query_gemini_tw_mapping(
     missing_rows: List[Dict[str, str]],
     api_key: str,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.8-flash",
     batch_size: int = 15,
 ) -> List[Dict[str, str]]:
     """
     透過 Gemini REST API 批次查詢美股對應的台股供應鏈或同業概念股。
     無須額外安裝 SDK，直接使用 requests 呼叫並要求嚴格回傳 JSON。
     """
-    url = f"{GEMINI_API_BASE}/{model}:generateContent"
     all_results: List[Dict[str, str]] = []
     today_str = datetime.now().strftime("%Y-%m-%d")
 
@@ -259,21 +258,53 @@ def query_gemini_tw_mapping(
             },
         }
 
-        try:
-            print(f"[INFO] 呼叫 Gemini API（{model}）補全 {len(batch)} 檔美股之台股關聯...")
-            resp = requests.post(
-                url,
-                params={"key": api_key},
-                json=payload,
-                timeout=60,
-            )
-            resp.raise_for_status()
-            body = resp.json()
-            raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
-            parsed = json.loads(raw_text)
-            if isinstance(parsed, dict):
-                parsed = [parsed]
+        # 主模型遇 503/429/404 時自動重試並切換備援免費模型
+        candidate_models = []
+        for m in [model, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]:
+            if m and m not in candidate_models:
+                candidate_models.append(m)
 
+        parsed = None
+        last_exc: Optional[Exception] = None
+
+        for active_model in candidate_models:
+            active_url = f"{GEMINI_API_BASE}/{active_model}:generateContent"
+            for attempt in range(1, 3):
+                try:
+                    print(
+                        f"[INFO] 呼叫 Gemini API（{active_model}，第 {attempt} 次）"
+                        f"補全 {len(batch)} 檔美股之台股關聯..."
+                    )
+                    resp = requests.post(
+                        active_url,
+                        params={"key": api_key},
+                        json=payload,
+                        timeout=60,
+                    )
+                    if resp.status_code in (429, 500, 502, 503, 504):
+                        last_exc = requests.HTTPError(
+                            f"{resp.status_code} {resp.reason} ({active_model})",
+                            response=resp,
+                        )
+                        print(f"[WARN] {active_model} 暫時忙碌（HTTP {resp.status_code}），等待重試...")
+                        time.sleep(3.0 * attempt)
+                        continue
+                    resp.raise_for_status()
+                    body = resp.json()
+                    raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
+                    parsed = json.loads(raw_text)
+                    if isinstance(parsed, dict):
+                        parsed = [parsed]
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    break
+            if parsed is not None:
+                break
+
+        if parsed is None:
+            print(f"[WARN] Gemini API 查詢批次失敗（將改用 GICS 細分行業保底）：{last_exc}")
+        else:
             for item in parsed:
                 sym = str(item.get("Symbol", "")).strip()
                 if not sym:
@@ -288,8 +319,6 @@ def query_gemini_tw_mapping(
                         "Needs_Review": "Y",
                     }
                 )
-        except Exception as exc:
-            print(f"[WARN] Gemini API 查詢批次失敗（將改用 GICS 細分行業保底）：{exc}")
 
         if idx + batch_size < len(missing_rows):
             time.sleep(1.0)
@@ -328,7 +357,7 @@ def attach_tw_mapping(
     tw_map_path: Optional[Path],
     ai_cache_path: Path,
     enable_ai: bool = True,
-    gemini_model: str = "gemini-2.5-flash",
+    gemini_model: str = "gemini-3.8-flash",
 ) -> pd.DataFrame:
     """
     三層台股對照邏輯：
@@ -512,8 +541,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--gemini-model",
         type=str,
-        default=os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
-        help="Gemini API 模型名稱（預設：gemini-2.5-flash）",
+        default=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
+        help="Gemini API 模型名稱（預設：gemini-3.8-flash）",
     )
     parser.add_argument(
         "--no-ai",
