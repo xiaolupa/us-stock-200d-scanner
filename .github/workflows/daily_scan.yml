@@ -1,0 +1,51 @@
+name: Daily S&P 500 200D High Scan
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC 時間
+    # 台灣時間（UTC+8）週二至週六 06:30 = UTC 週一至週五 22:30
+    - cron: '30 22 * * 1-5'
+  # 允許隨時在 GitHub 網頁手動按「Run workflow」測試
+  workflow_dispatch:
+
+permissions:
+  # 授權將每日產出的 output/ CSV 自動存回專案
+  contents: write
+
+jobs:
+  run-scanner:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas yfinance requests lxml
+
+      - name: Run S&P 500 200D high scanner
+        run: |
+          if [ -f "tw_mapping.csv" ]; then
+            python sp500_200d_high_scanner.py --tw-map tw_mapping.csv
+          else
+            python sp500_200d_high_scanner.py
+          fi
+
+      - name: Commit and push daily results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: daily S&P 500 200D high scan $(TZ=Asia/Taipei date +%Y-%m-%d)"
+            git push
+          fi
