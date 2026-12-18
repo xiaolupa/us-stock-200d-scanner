@@ -1,3 +1,3 @@
-﻿Date,Symbol,Security,GICS_Sector,GICS_Sub_Industry,Close,Return_1D_Pct,Breakout_Above_Prev_High_Pct,Avg_Dollar_Vol_20D_M
-2026-12-17,A,Agilent Technologies,Health Care,Life Sciences Tools & Services,185.19,0.97,0.13,330.0
-2026-12-17,AMT,American Tower,Real Estate,Telecom Tower REITs,196.13,0.27,0.27,502.7
+﻿Date,Symbol,Security,GICS_Sector,GICS_Sub_Industry,Close,Return_1D_Pct,Breakout_Above_Prev_High_Pct,Avg_Dollar_Vol_20D_M,TW_Theme,TW_Stocks
+2026-12-17,A,Agilent Technologies,Health Care,Life Sciences Tools & Services,185.19,0.97,0.13,330.0,,
+2026-12-17,AMT,American Tower,Real Estate,Telecom Tower REITs,196.13,0.27,0.27,502.7,,
