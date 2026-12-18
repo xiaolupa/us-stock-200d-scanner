@@ -1,5 +1,6 @@
 ﻿GICS_Sector,GICS_Sub_Industry,Total_Count,New_High_Count,Tickers,New_High_Ratio_Pct
 Real Estate,Telecom Tower REITs,3,1,AMT,33.33
+Information Technology,Communications Equipment,6,1,ANET,16.67
 Health Care,Life Sciences Tools & Services,8,1,A,12.5
 Health Care,Health Care Equipment,16,0,,0.0
 Information Technology,Application Software,15,0,,0.0
@@ -26,7 +27,6 @@ Financials,Insurance Brokers,6,0,,0.0
 Financials,Investment Banking & Brokerage,6,0,,0.0
 Financials,Regional Banks,6,0,,0.0
 Industrials,Electrical Components & Equipment,6,0,,0.0
-Information Technology,Communications Equipment,6,0,,0.0
 Materials,Specialty Chemicals,6,0,,0.0
 Communication Services,Movies & Entertainment,5,0,,0.0
 Consumer Staples,Consumer Staples Merchandise Retail,5,0,,0.0
