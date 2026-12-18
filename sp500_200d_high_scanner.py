@@ -222,6 +222,87 @@ def screen_n_day_highs(
     return valid_universe, new_high_df
 
 
+def screen_momentum_volume_industries(
+    constituents: pd.DataFrame,
+    close_df: pd.DataFrame,
+    vol_df: pd.DataFrame,
+    group_col: str = "GICS Sub-Industry",
+    return_days: int = 10,
+    min_return_pct: float = 15.0,
+    min_surge_stocks: int = 3,
+    short_vol_days: int = 5,
+    long_vol_days: int = 10,
+    min_vol_increase_pct: float = 50.0,
+) -> pd.DataFrame:
+    """
+    額外篩選機制（產業動能＋爆量）：
+      1. 同一產業中，「近 return_days 交易日漲幅 >= min_return_pct%」的股票家數 > min_surge_stocks（嚴格大於，預設 > 3 檔）
+      2. 符合條件 1 的產業，該產業近 short_vol_days 日平均成交量 > 近 long_vol_days 日平均成交量達 min_vol_increase_pct% 以上（預設 1.5 倍以上）
+    """
+    results: List[Dict[str, object]] = []
+    min_required_days = max(return_days + 1, long_vol_days)
+
+    for industry_name, group_df in constituents.groupby(group_col):
+        symbols = [s for s in group_df["Symbol"].tolist() if s in close_df.columns and s in vol_df.columns]
+        if not symbols:
+            continue
+
+        # 條件 1：掃描該產業中 10 天內上漲 >= 15% 的股票
+        surge_list: List[str] = []
+        for sym in symbols:
+            s_close = close_df[sym].dropna()
+            if len(s_close) < min_required_days:
+                continue
+            ret_pct = (float(s_close.iloc[-1]) / float(s_close.iloc[-(return_days + 1)]) - 1.0) * 100.0
+            if ret_pct >= min_return_pct:
+                surge_list.append(f"{sym} (+{ret_pct:.1f}%)")
+
+        if len(surge_list) <= min_surge_stocks:
+            continue
+
+        # 條件 2：計算該產業每日總成交量，比較近 5 日均量 vs 近 10 日均量
+        ind_daily_vol = vol_df[symbols].fillna(0.0).sum(axis=1)
+        ind_daily_vol = ind_daily_vol[ind_daily_vol > 0]
+        if len(ind_daily_vol) < long_vol_days:
+            continue
+
+        avg_vol_short = float(ind_daily_vol.iloc[-short_vol_days:].mean())
+        avg_vol_long = float(ind_daily_vol.iloc[-long_vol_days:].mean())
+        if avg_vol_long <= 0:
+            continue
+
+        vol_increase_pct = ((avg_vol_short / avg_vol_long) - 1.0) * 100.0
+        if vol_increase_pct >= min_vol_increase_pct:
+            sector_name = str(group_df["GICS Sector"].iloc[0]) if "GICS Sector" in group_df.columns else ""
+            results.append(
+                {
+                    "GICS_Sector": sector_name,
+                    "Industry": industry_name,
+                    "Total_Count": len(symbols),
+                    "Surge_Stock_Count": len(surge_list),
+                    "Vol_5D_vs_10D_Pct": round(vol_increase_pct, 2),
+                    "Surge_Tickers": ", ".join(surge_list),
+                }
+            )
+
+    if not results:
+        return pd.DataFrame(
+            columns=[
+                "GICS_Sector",
+                "Industry",
+                "Total_Count",
+                "Surge_Stock_Count",
+                "Vol_5D_vs_10D_Pct",
+                "Surge_Tickers",
+            ]
+        )
+
+    return pd.DataFrame(results).sort_values(
+        by=["Surge_Stock_Count", "Vol_5D_vs_10D_Pct"],
+        ascending=[False, False],
+    ).reset_index(drop=True)
+
+
 def query_gemini_tw_mapping(
     missing_rows: List[Dict[str, str]],
     api_key: str,
@@ -513,6 +594,7 @@ def build_line_message(
     sector_summary: pd.DataFrame,
     subindustry_summary: pd.DataFrame,
     new_high_df: pd.DataFrame,
+    momentum_vol_df: Optional[pd.DataFrame] = None,
     max_stocks: int = 15,
 ) -> str:
     """組合適合手機閱讀的 LINE 每日看盤推播訊息（自動控制於 5,000 字內）。"""
@@ -559,6 +641,14 @@ def build_line_message(
 
     if total_highs > max_stocks:
         lines.append(f"\n…其餘 {total_highs - max_stocks} 檔請至 GitHub output/{trade_date}/new_high_stocks.csv 查看。")
+
+    # 4. 額外篩選：10 日漲幅 >= 15%（>3檔）且 5 日均量 > 10 日均量 50%+ 的爆量產業
+    if momentum_vol_df is not None and not momentum_vol_df.empty:
+        lines.append("\n⚡ 爆量飆漲產業警報（10日漲15% > 3檔 & 5日均量+50%）")
+        for row in momentum_vol_df.head(5).itertuples(index=False):
+            lines.append(
+                f"• {row.Industry}：{row.Surge_Stock_Count} 檔達標，量增 +{row.Vol_5D_vs_10D_Pct:.1f}%\n  {row.Surge_Tickers}"
+            )
 
     msg = "\n".join(lines)
     if len(msg) > 4800:
@@ -695,6 +785,20 @@ def main() -> None:
         gemini_model=args.gemini_model,
     )
 
+    # 3.5 額外篩選：同產業 10 日漲 15% 超過 3 檔，且 5 日均量 > 20 日均量 50% 以上
+    momentum_vol_df = screen_momentum_volume_industries(
+        constituents=constituents,
+        close_df=close_df,
+        vol_df=vol_df,
+        group_col="GICS Sub-Industry",
+        return_days=10,
+        min_return_pct=15.0,
+        min_surge_stocks=3,
+        short_vol_days=5,
+        long_vol_days=20,
+        min_vol_increase_pct=50.0,
+    )
+
     # 4. 統計 GICS 大分類（11 產業）與細分行業強勢度
     sector_summary = build_gics_summary(
         valid_universe=valid_universe,
@@ -723,6 +827,9 @@ def main() -> None:
     sector_summary.to_csv(daily_dir / "gics_sector_summary.csv", index=False, encoding="utf-8-sig")
     subindustry_summary.to_csv(
         daily_dir / "gics_subindustry_summary.csv", index=False, encoding="utf-8-sig"
+    )
+    momentum_vol_df.to_csv(
+        daily_dir / "momentum_volume_industries.csv", index=False, encoding="utf-8-sig"
     )
     append_history(args.output_dir / "sector_breadth_history.csv", trade_date, sector_summary)
 
@@ -773,6 +880,12 @@ def main() -> None:
         ]
         print(new_high_df[show_cols].head(25).to_string(index=False))
 
+    print("\n【爆量飆漲產業（10日漲15% > 3檔 且 5日均量 > 20日均量 50%+）】")
+    if momentum_vol_df.empty:
+        print("今日無符合條件之爆量飆漲產業。")
+    else:
+        print(momentum_vol_df.to_string(index=False))
+
     # 7. 發送 LINE 每日看盤推播
     if not args.no_line:
         line_text = build_line_message(
@@ -782,6 +895,7 @@ def main() -> None:
             sector_summary=sector_summary,
             subindustry_summary=subindustry_summary,
             new_high_df=new_high_df,
+            momentum_vol_df=momentum_vol_df,
         )
         send_line_message(line_text)
 
