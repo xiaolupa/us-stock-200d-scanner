@@ -1,8 +1,8 @@
-name: Daily TW Stock Momentum & Volume Scan
+name: Daily TW Combined Dual-Strategy Scan
 
 on:
   schedule:
-    # 台灣時間（UTC+8）週一至週五 16:00（台股盤後結算完成）= UTC 週一至週五 06:30
+    # 台灣時間（UTC+8）週一至週五 16:00 = UTC 週一至週五 08:00
     - cron: '0 8 * * 1-5'
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  run-tw-scanner:
+  run-tw-combined:
     runs-on: ubuntu-latest
 
     steps:
@@ -27,12 +27,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install pandas yfinance requests lxml
 
-      - name: Run TW industry momentum scanner
+      - name: Run TW combined dual-strategy scanner
         env:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
         run: |
-          python tw_industry_momentum_scanner.py
+          python tw_combined_scanner.py
 
       - name: Commit and push daily TW results
         run: |
@@ -42,6 +42,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "chore: daily TW momentum scan $(TZ=Asia/Taipei date +%Y-%m-%d)"
+            git commit -m "chore: daily TW combined scan $(TZ=Asia/Taipei date +%Y-%m-%d)"
             git push
           fi
