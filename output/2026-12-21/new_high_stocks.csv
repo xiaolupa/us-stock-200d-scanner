@@ -1,0 +1,13 @@
+﻿Date,Symbol,Security,GICS_Sector,GICS_Sub_Industry,Close,Return_1D_Pct,Breakout_Above_Prev_High_Pct,Avg_Dollar_Vol_20D_M,TW_Theme,TW_Stocks,TW_Match_Level
+2026-12-21,FOXA,Fox Corporation (Class A),Communication Services,Broadcasting,71.76,4.88,1.03,385.7,台灣傳產媒體與影視文創,4807 帝國 / 8454 富邦媒 / 6184 大豐電,AI快取
+2026-12-21,FOX,Fox Corporation (Class B),Communication Services,Broadcasting,64.13,4.87,0.63,78.7,台灣傳產媒體與影視文創,4807 帝國 / 8454 富邦媒 / 6184 大豐電,AI快取
+2026-12-21,A,Agilent Technologies,Health Care,Life Sciences Tools & Services,186.86,1.24,0.9,342.5,生技醫療與科學儀器,1786 科妍 / 4123 晟德 / 6547 高端疫苗,AI快取
+2026-12-21,DHR,Danaher Corporation,Health Care,Life Sciences Tools & Services,238.5,2.29,0.64,746.7,生技醫療與實驗室設備,4123 晟德 / 1795 美時 / 4743 合一,AI快取
+2026-12-21,WAT,Waters Corporation,Health Care,Life Sciences Tools & Services,487.0,0.77,0.12,431.3,生技醫療與分析儀器,1795 美時 / 4123 晟德 / 4736 泰博,AI快取
+2026-12-21,TMO,Thermo Fisher Scientific,Health Care,Life Sciences Tools & Services,721.57,1.29,0.06,1320.5,生技醫療與委託研發製造（CDMO）,4733 上準 / 4746 台耀 / 6446 藥華藥 / 1795 美時,AI快取
+2026-12-21,ANET,Arista Networks,Information Technology,Communications Equipment,230.67,1.98,1.98,1578.4,高速資料中心交換器,2345 智邦 / 2368 金像電 / 2383 台光電 / 3163 波若威 / 3363 上詮,個股
+2026-12-21,CSCO,Cisco,Information Technology,Communications Equipment,131.5,0.4,0.4,3510.0,企業網通與光通訊,2345 智邦 / 5388 中磊 / 6285 啟碁 / 3596 智易,個股
+2026-12-21,PANW,Palo Alto Networks,Information Technology,Systems Software,493.26,1.19,1.19,3798.9,資訊安全概念股,6741 91APP*-KY / 2471 殖通 / 6806 森崴能源,AI快取
+2026-12-21,FTNT,Fortinet,Information Technology,Systems Software,195.13,2.8,0.2,1138.8,資訊安全與網通資安,2345 智邦 / 3556 禾瑞亞 / 6806 森崴能源 / 3032 偉訓,AI快取
+2026-12-21,WELL,Welltower,Real Estate,Health Care REITs,255.56,0.82,0.42,821.5,台灣醫療與資產租賃相關產業,9904 寶成 / 2912 統一超 / 1101 台泥,AI快取
+2026-12-21,AMT,American Tower,Real Estate,Telecom Tower REITs,199.07,0.41,0.41,532.7,網通與基地台基礎建設,2345 智邦 / 4906 正文 / 5388 中磊,AI快取
