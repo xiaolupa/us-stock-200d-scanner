@@ -1,0 +1,11 @@
+﻿Date,Symbol,Security,GICS_Sector,GICS_Sub_Industry,Close,Return_1D_Pct,Breakout_Above_Prev_High_Pct,Avg_Dollar_Vol_20D_M,TW_Theme,TW_Stocks,TW_Match_Level
+2026-12-22,FOX,Fox Corporation (Class B),Communication Services,Broadcasting,65.37,1.93,1.93,78.3,台灣傳產媒體與影視文創,4807 帝國 / 8454 富邦媒 / 6184 大豐電,AI快取
+2026-12-22,FOXA,Fox Corporation (Class A),Communication Services,Broadcasting,73.11,1.88,1.88,384.9,台灣傳產媒體與影視文創,4807 帝國 / 8454 富邦媒 / 6184 大豐電,AI快取
+2026-12-22,TKO,TKO Group Holdings,Communication Services,Movies & Entertainment,224.13,1.69,1.28,258.8,文創與數位內容,4807 帝圖 / 8454 富邦媒體科技 / 6111 大宇資訊,AI快取
+2026-12-22,DIS,Walt Disney Company (The),Communication Services,Movies & Entertainment,132.15,1.09,0.0,1721.1,影音娛樂與文創周邊,4807 帝圖 / 9943 好樂迪 / 2912 統一超,AI快取
+2026-12-22,IDXX,Idexx Laboratories,Health Care,Health Care Equipment,724.95,0.79,0.36,394.1,生技醫療與動物用藥,4121 廣度 / 1762 中化生 / 4147 中裕,AI快取
+2026-12-22,MSI,Motorola Solutions,Information Technology,Communications Equipment,566.35,1.1,0.13,641.8,網通與無線通訊設備,2345 智邦 / 5388 中磊 / 3556 禾瑞亞 / 4906 正文,AI快取
+2026-12-22,VRSN,Verisign,Information Technology,Internet Services & Infrastructure,337.92,1.57,0.15,339.9,資訊服務與網域名稱,2471 資通 / 3029 零壹 / 2453 凌群 / 6183 關貿,AI快取
+2026-12-22,FTNT,Fortinet,Information Technology,Systems Software,196.73,0.82,0.82,1147.4,資訊安全與網通資安,2345 智邦 / 3556 禾瑞亞 / 6806 森崴能源 / 3032 偉訓,AI快取
+2026-12-22,WELL,Welltower,Real Estate,Health Care REITs,258.65,1.21,1.21,818.8,台灣醫療與資產租賃相關產業,9904 寶成 / 2912 統一超 / 1101 台泥,AI快取
+2026-12-22,AMT,American Tower,Real Estate,Telecom Tower REITs,200.66,0.8,0.8,538.6,網通與基地台基礎建設,2345 智邦 / 4906 正文 / 5388 中磊,AI快取
