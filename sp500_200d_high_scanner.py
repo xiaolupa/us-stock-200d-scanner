@@ -99,6 +99,81 @@ def resolve_trade_date(close_df: pd.DataFrame, min_coverage: float = 0.9) -> Opt
     return pd.Timestamp(good.index.max()).strftime("%Y-%m-%d")
 
 
+# ---------------------------------------------------------------------------
+# 備援資料來源：Massive（原 Polygon.io）Daily Market Summary
+# 一次請求取得全美股某一天的日線；免費 Basic 方案當天 20:15（美東）後才能抓，每分鐘 5 次
+# ---------------------------------------------------------------------------
+MASSIVE_GROUPED_URL = "https://api.massive.com/v2/aggs/grouped/locale/us/market/stocks/{date}"
+MASSIVE_READY_ET = (20, 16)
+
+
+def massive_ready_ts(session_date: str) -> float:
+    """Massive 免費方案可以抓 session_date 日線的最早時間（Unix 秒）。"""
+    d = pd.Timestamp(session_date)
+    ready = datetime(d.year, d.month, d.day, MASSIVE_READY_ET[0], MASSIVE_READY_ET[1], tzinfo=NY_TZ)
+    return ready.timestamp()
+
+
+def fetch_massive_daily(session_date: str, api_key: str) -> Optional[pd.DataFrame]:
+    """
+    取得 Massive 某交易日全美股的收盤價與成交量。
+    回傳以本程式代碼格式（BRK.B → BRK-B）為索引、含 Close / Volume 欄位的 DataFrame；失敗回傳 None。
+    """
+    url = MASSIVE_GROUPED_URL.format(date=session_date)
+    headers = {"Authorization": f"Bearer {api_key}"}
+    for attempt in range(2):
+        try:
+            resp = requests.get(url, headers=headers, params={"adjusted": "true"}, timeout=60)
+        except Exception as exc:
+            print(f"[WARN] Massive 連線失敗：{exc}")
+            return None
+        if resp.status_code == 429 and attempt == 0:
+            print("[INFO] Massive 每分鐘次數已滿，65 秒後重試...")
+            time.sleep(65)
+            continue
+        if resp.status_code != 200:
+            # 403 通常是還沒到可抓時間或 key 無效
+            print(f"[WARN] Massive 回應 HTTP {resp.status_code}：{resp.text[:200]}")
+            return None
+        results = resp.json().get("results") or []
+        if not results:
+            print(f"[WARN] Massive 沒有 {session_date} 的資料（可能是休市日）")
+            return None
+        df = pd.DataFrame(results)
+        if not {"T", "c", "v"}.issubset(df.columns):
+            print("[WARN] Massive 回應格式不符")
+            return None
+        df["Symbol"] = df["T"].astype(str).str.replace(".", "-", regex=False)
+        df = df.drop_duplicates(subset=["Symbol"]).set_index("Symbol")
+        return df.rename(columns={"c": "Close", "v": "Volume"})[["Close", "Volume"]]
+    return None
+
+
+def merge_session_bar(
+    close_df: pd.DataFrame,
+    vol_df: pd.DataFrame,
+    session_date: str,
+    bars: pd.DataFrame,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """把備援來源的單日收盤與成交量補進 Yahoo 的資料（Yahoo 已有的值不覆蓋）。"""
+    ts = pd.Timestamp(session_date)
+    if getattr(close_df.index, "tz", None) is not None:
+        ts = ts.tz_localize(close_df.index.tz)
+    close_row = bars["Close"].reindex(close_df.columns)
+    vol_row = bars["Volume"].reindex(vol_df.columns)
+    close_df = close_df.copy()
+    vol_df = vol_df.copy()
+    if ts in close_df.index:
+        close_df.loc[ts] = close_df.loc[ts].fillna(close_row)
+    else:
+        close_df.loc[ts] = close_row
+    if ts in vol_df.index:
+        vol_df.loc[ts] = vol_df.loc[ts].fillna(vol_row)
+    else:
+        vol_df.loc[ts] = vol_row
+    return close_df.sort_index(), vol_df.sort_index()
+
+
 def fetch_sp500_constituents(
     cache_path: Path,
     cache_days: int = 30,
@@ -647,6 +722,7 @@ def build_line_message(
     new_high_df: pd.DataFrame,
     momentum_vol_df: Optional[pd.DataFrame] = None,
     max_stocks: int = 15,
+    data_note: str = "",
 ) -> str:
     """組合適合手機閱讀的 LINE 每日看盤推播訊息（自動控制於 5,000 字內）。"""
     total_highs = len(new_high_df)
@@ -657,6 +733,8 @@ def build_line_message(
         f"交易日：{trade_date}",
         f"創高家數：{total_highs} / {total_valid} 檔（占比 {ratio:.2f}%）",
     ]
+    if data_note:
+        lines.append(data_note)
 
     if new_high_df.empty:
         lines.append("\n今日無符合條件的創高個股。")
@@ -797,7 +875,7 @@ def parse_args() -> argparse.Namespace:
         "--max-wait-min",
         type=int,
         default=30,
-        help="Yahoo 資料還沒到最新交易日時，最多等幾分鐘重抓（預設：30，每 10 分鐘一次）",
+        help="Yahoo 資料還沒到最新交易日時，最多等幾分鐘重抓（預設：30，每 10 分鐘一次；有 MASSIVE_API_KEY 時會等到 Massive 可抓為止，最多 4 小時）",
     )
     parser.add_argument(
         "--allow-stale",
@@ -825,7 +903,14 @@ def main() -> None:
 
     # 2. 下載近一年還原收盤價與成交量（確保涵蓋至少 200 個交易日）
     expected_date = expected_us_session()
-    deadline = time.time() + args.max_wait_min * 60
+    massive_key = os.environ.get("MASSIVE_API_KEY", "").strip()
+    start_ts = time.time()
+    # 有 Massive key 時，Yahoo 抓不到就一路等到 Massive 可以抓（免費方案約美東 20:16）
+    if massive_key:
+        deadline = min(max(start_ts + args.max_wait_min * 60, massive_ready_ts(expected_date)), start_ts + 4 * 3600)
+    else:
+        deadline = start_ts + args.max_wait_min * 60
+    data_source = "Yahoo"
     while True:
         close_df, vol_df = download_price_history(
             tickers=constituents["Symbol"].tolist(),
@@ -839,16 +924,37 @@ def main() -> None:
             # 美股盤中手動執行時，Yahoo 會給當天未收盤的半根 K 線，不算
             trade_date = expected_date
             break
+        if massive_key and time.time() >= massive_ready_ts(expected_date):
+            break
         if time.time() + 600 > deadline:
             break
         print("[INFO] Yahoo 還沒有最新收盤資料，10 分鐘後重抓...")
         time.sleep(600)
 
+    if (trade_date is None or trade_date < expected_date) and massive_key:
+        wait_sec = massive_ready_ts(expected_date) - time.time()
+        if 0 < wait_sec <= max(deadline - time.time(), 0) + 60:
+            print(f"[INFO] 等 {wait_sec / 60:.0f} 分鐘到 Massive 可抓的時間...")
+            time.sleep(wait_sec)
+        print(f"[INFO] 改用 Massive 抓 {expected_date} 收盤...")
+        bars = fetch_massive_daily(expected_date, massive_key)
+        if bars is not None:
+            merged_close, merged_vol = merge_session_bar(close_df, vol_df, expected_date, bars)
+            if resolve_trade_date(merged_close) == expected_date:
+                close_df, vol_df = merged_close, merged_vol
+                trade_date = expected_date
+                data_source = "Massive"
+                print(f"[INFO] 已用 Massive 補上 {expected_date} 收盤")
+            else:
+                print("[WARN] Massive 的資料涵蓋不到九成成分股，不採用")
+
     if trade_date is None or (trade_date < expected_date and not args.allow_stale):
+        waited = (time.time() - start_ts) / 60
+        tried = "Yahoo 和 Massive 都" if massive_key else "Yahoo "
         msg = (
             f"⚠️ S&P 500 新高快報暫停\n"
-            f"應報美股 {expected_date} 收盤，但 Yahoo 最新只到 {trade_date or '（無資料）'}，"
-            f"等了 {args.max_wait_min} 分鐘仍未更新，今天不發舊資料。"
+            f"應報美股 {expected_date} 收盤，但 {tried}還沒有這天的資料"
+            f"（Yahoo 最新只到 {trade_date or '無資料'}），等了 {waited:.0f} 分鐘，今天不發舊資料。"
         )
         print("[ERROR] " + msg.replace("\n", " "))
         if not args.no_line:
@@ -987,6 +1093,11 @@ def main() -> None:
             subindustry_summary=subindustry_summary,
             new_high_df=new_high_df,
             momentum_vol_df=momentum_vol_df,
+            data_note=(
+                f"ℹ️ Yahoo 沒有 {trade_date} 收盤，最新一天改用 Massive 的資料"
+                if data_source == "Massive"
+                else ""
+            ),
         )
         send_line_message(line_text)
 
