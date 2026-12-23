@@ -1,11 +1,8 @@
 name: Daily S&P 500 200D High Scan
 
 on:
-  schedule:
-    # GitHub Actions 使用 UTC 時間
-    # 台灣時間（UTC+8）週一至週五 06:30 = UTC 週一至週五 22:30
-    - cron: '20 23 * * 0-4'
-  # 允許隨時在 GitHub 網頁手動按「Run workflow」測試
+  # 排程改由 Google Apps Script 每個週一到週五台北 07:20 呼叫 workflow_dispatch 觸發
+  # 也可以隨時在 GitHub 網頁手動按「Run workflow」
   workflow_dispatch:
 
 permissions:
