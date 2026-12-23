@@ -30,6 +30,8 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
+import sys
 
 import pandas as pd
 import requests
@@ -46,6 +48,55 @@ HTTP_HEADERS = {
         "Chrome/124.0.0.0 Safari/537.36"
     )
 }
+
+
+# ---------------------------------------------------------------------------
+# 交易日檢查：避免 Yahoo 還沒更新時，把前一天的資料當成今天發出去
+# ---------------------------------------------------------------------------
+NY_TZ = ZoneInfo("America/New_York")
+# 紐約證交所全天休市日（提早收盤日照常交易，不列入）
+NYSE_HOLIDAYS = {
+    # 2026
+    "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25",
+    "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+    # 2027
+    "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+    "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+}
+# 美東收盤 16:00 後再等一段時間，Yahoo 才會有完整日線
+DATA_READY_HOUR_ET = 18
+
+
+def is_us_trading_day(d: pd.Timestamp) -> bool:
+    return d.weekday() < 5 and d.strftime("%Y-%m-%d") not in NYSE_HOLIDAYS
+
+
+def expected_us_session(now: Optional[datetime] = None) -> str:
+    """依現在的紐約時間，推算「應該已經有收盤資料」的最近一個美股交易日。"""
+    now_et = (now or datetime.now(tz=NY_TZ)).astimezone(NY_TZ)
+    if str(now_et.year) not in {h[:4] for h in NYSE_HOLIDAYS}:
+        print(f"[WARN] NYSE_HOLIDAYS 沒有 {now_et.year} 年的休市日，請補上")
+    d = pd.Timestamp(now_et.date())
+    if now_et.hour < DATA_READY_HOUR_ET:
+        d -= pd.Timedelta(days=1)
+    while not is_us_trading_day(d):
+        d -= pd.Timedelta(days=1)
+    return d.strftime("%Y-%m-%d")
+
+
+def resolve_trade_date(close_df: pd.DataFrame, min_coverage: float = 0.9) -> Optional[str]:
+    """
+    以「所有成分股」判斷資料的最新交易日：
+    取最近一個有至少 min_coverage 比例股票有收盤價的日期，
+    不再用單一股票自己 dropna 後的最後一天。
+    """
+    if close_df.empty:
+        return None
+    coverage = close_df.notna().mean(axis=1)
+    good = coverage[coverage >= min_coverage]
+    if good.empty:
+        return None
+    return pd.Timestamp(good.index.max()).strftime("%Y-%m-%d")
 
 
 def fetch_sp500_constituents(
@@ -743,6 +794,17 @@ def parse_args() -> argparse.Namespace:
         help="停用 LINE 每日推播",
     )
     parser.add_argument(
+        "--max-wait-min",
+        type=int,
+        default=30,
+        help="Yahoo 資料還沒到最新交易日時，最多等幾分鐘重抓（預設：30，每 10 分鐘一次）",
+    )
+    parser.add_argument(
+        "--allow-stale",
+        action="store_true",
+        help="資料不是最新交易日也照樣產出報表（手動補跑舊資料用）",
+    )
+    parser.add_argument(
         "--refresh-cache",
         action="store_true",
         help="強制重新從維基百科更新 S&P 500 成分股與 GICS 分類快取",
@@ -762,12 +824,47 @@ def main() -> None:
     )
 
     # 2. 下載近一年還原收盤價與成交量（確保涵蓋至少 200 個交易日）
-    close_df, vol_df = download_price_history(
-        tickers=constituents["Symbol"].tolist(),
-        period="1y",
-        batch_size=100,
-        pause_sec=1.0,
-    )
+    expected_date = expected_us_session()
+    deadline = time.time() + args.max_wait_min * 60
+    while True:
+        close_df, vol_df = download_price_history(
+            tickers=constituents["Symbol"].tolist(),
+            period="1y",
+            batch_size=100,
+            pause_sec=1.0,
+        )
+        trade_date = resolve_trade_date(close_df)
+        print(f"[INFO] 應有交易日：{expected_date}｜Yahoo 最新交易日：{trade_date}")
+        if trade_date is not None and trade_date >= expected_date:
+            # 美股盤中手動執行時，Yahoo 會給當天未收盤的半根 K 線，不算
+            trade_date = expected_date
+            break
+        if time.time() + 600 > deadline:
+            break
+        print("[INFO] Yahoo 還沒有最新收盤資料，10 分鐘後重抓...")
+        time.sleep(600)
+
+    if trade_date is None or (trade_date < expected_date and not args.allow_stale):
+        msg = (
+            f"⚠️ S&P 500 新高快報暫停\n"
+            f"應報美股 {expected_date} 收盤，但 Yahoo 最新只到 {trade_date or '（無資料）'}，"
+            f"等了 {args.max_wait_min} 分鐘仍未更新，今天不發舊資料。"
+        )
+        print("[ERROR] " + msg.replace("\n", " "))
+        if not args.no_line:
+            send_line_message(msg)
+        sys.exit(1)
+
+    # 只用到 trade_date 為止的資料，且排除當天沒有收盤價的個股，
+    # 避免某檔股票拿舊日期的收盤價被算成「今天創新高」
+    close_df = close_df.loc[:trade_date]
+    vol_df = vol_df.loc[:trade_date]
+    has_bar = close_df.iloc[-1].notna()
+    missing = sorted(close_df.columns[~has_bar].tolist())
+    if missing:
+        print(f"[WARN] {len(missing)} 檔在 {trade_date} 沒有收盤價，本次不列入：{', '.join(missing[:20])}")
+    close_df = close_df.loc[:, has_bar]
+    vol_df = vol_df.loc[:, vol_df.columns.isin(close_df.columns)]
 
     # 3. 篩選 200 日收盤新高並執行三層台股對照
     valid_universe, new_high_df = screen_n_day_highs(
@@ -811,12 +908,6 @@ def main() -> None:
         new_high_df=new_high_df,
         group_col="GICS_Sub_Industry",
         include_sector_col=True,
-    )
-
-    trade_date = (
-        str(new_high_df["Date"].iloc[0])
-        if not new_high_df.empty
-        else pd.Timestamp(close_df.index[-1]).strftime("%Y-%m-%d")
     )
 
     # 5. 輸出 CSV 與累積歷史紀錄
