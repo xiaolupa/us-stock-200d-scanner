@@ -1,0 +1,27 @@
+﻿Date,Symbol,Security,GICS_Sector,GICS_Sub_Industry,Close,Return_1D_Pct,Breakout_Above_Prev_High_Pct,Avg_Dollar_Vol_20D_M,TW_Theme,TW_Stocks,TW_Match_Level
+2026-12-24,FOXA,Fox Corporation (Class A),Communication Services,Broadcasting,74.13,1.85,1.4,377.7,台灣傳產媒體與影視文創,4807 帝國 / 8454 富邦媒 / 6184 大豐電,AI快取
+2026-12-24,FOX,Fox Corporation (Class B),Communication Services,Broadcasting,66.17,1.74,1.22,77.6,台灣傳產媒體與影視文創,4807 帝國 / 8454 富邦媒 / 6184 大豐電,AI快取
+2026-12-24,VZ,Verizon,Communication Services,Integrated Telecommunication Services,51.29,0.85,0.85,1067.9,電信服務,2412 中華電 / 3045 台灣大 / 4904 遠傳,AI快取
+2026-12-24,TKO,TKO Group Holdings,Communication Services,Movies & Entertainment,227.05,1.42,1.3,255.7,文創與數位內容,4807 帝圖 / 8454 富邦媒體科技 / 6111 大宇資訊,AI快取
+2026-12-24,DIS,Walt Disney Company (The),Communication Services,Movies & Entertainment,136.27,0.99,0.99,1652.9,影音娛樂與文創周邊,4807 帝圖 / 9943 好樂迪 / 2912 統一超,AI快取
+2026-12-24,LYV,Live Nation Entertainment,Communication Services,Movies & Entertainment,197.5,0.82,0.8,523.6,文創與售票服務,2915 冠德 / 5236 蕭薔 / 8480 永豐餘,AI快取
+2026-12-24,TRGP,Targa Resources,Energy,Oil & Gas Storage & Transportation,316.52,1.72,0.49,433.8,,6508 惠光 / 9904 寶成 / 1301 台塑,AI快取
+2026-12-24,V,Visa Inc.,Financials,Transaction & Payment Processing Services,447.41,1.51,1.51,2689.8,金融科技與支付,2881 富邦金 / 2882 國泰金 / 5871 中租-KY,AI快取
+2026-12-24,MA,Mastercard,Financials,Transaction & Payment Processing Services,685.49,1.8,1.19,1897.1,金融支付與刷卡機服務,5876 上海商銀 / 2886 兆豐金 / 6531 愛爾達,AI快取
+2026-12-24,IDXX,Idexx Laboratories,Health Care,Health Care Equipment,732.14,1.06,0.99,362.8,生技醫療與動物用藥,4121 廣度 / 1762 中化生 / 4147 中裕,AI快取
+2026-12-24,TMO,Thermo Fisher Scientific,Health Care,Life Sciences Tools & Services,728.27,1.18,0.93,1252.5,生技醫療與委託研發製造（CDMO）,4733 上準 / 4746 台耀 / 6446 藥華藥 / 1795 美時,AI快取
+2026-12-24,DHR,Danaher Corporation,Health Care,Life Sciences Tools & Services,239.49,1.2,0.58,694.9,生技醫療與實驗室設備,4123 晟德 / 1795 美時 / 4743 合一,AI快取
+2026-12-24,BR,Broadridge Financial Solutions,Industrials,Data Processing & Outsourced Services,198.3,0.67,0.67,279.8,金融資訊服務,6024 群益期 / 5876 上海商業銀行 / 2883 開發金,AI快取
+2026-12-24,VRSK,Verisk Analytics,Industrials,Research & Consulting Services,215.45,1.4,1.4,397.9,數據分析與軟體服務,3032 偉訓 / 2474 可成 / 6115 鎰勝,AI快取
+2026-12-24,PTC,PTC Inc.,Information Technology,Application Software,196.94,0.26,0.02,255.8,工業軟體與PLM,2474 可成 / 2382 廣達 / 2317 鴻海,AI快取
+2026-12-24,CSCO,Cisco,Information Technology,Communications Equipment,133.23,1.63,1.32,3715.0,企業網通與光通訊,2345 智邦 / 5388 中磊 / 6285 啟碁 / 3596 智易,個股
+2026-12-24,ANET,Arista Networks,Information Technology,Communications Equipment,234.54,1.17,1.17,1529.7,高速資料中心交換器,2345 智邦 / 2368 金像電 / 2383 台光電 / 3163 波若威 / 3363 上詮,個股
+2026-12-24,MSI,Motorola Solutions,Information Technology,Communications Equipment,568.7,0.73,0.41,611.4,網通與無線通訊設備,2345 智邦 / 5388 中磊 / 3556 禾瑞亞 / 4906 正文,AI快取
+2026-12-24,VRSN,Verisign,Information Technology,Internet Services & Infrastructure,342.37,1.28,1.28,322.5,資訊服務與網域名稱,2471 資通 / 3029 零壹 / 2453 凌群 / 6183 關貿,AI快取
+2026-12-24,FTNT,Fortinet,Information Technology,Systems Software,202.14,1.37,1.37,1139.4,資訊安全與網通資安,2345 智邦 / 3556 禾瑞亞 / 6806 森崴能源 / 3032 偉訓,AI快取
+2026-12-24,PANW,Palo Alto Networks,Information Technology,Systems Software,500.95,0.88,0.88,3719.1,資訊安全概念股,6741 91APP*-KY / 2471 殖通 / 6806 森崴能源,AI快取
+2026-12-24,GEN,Gen Digital,Information Technology,Systems Software,32.82,1.83,0.03,297.4,資訊安全與防毒軟體,2459 敦吉 / 3042 煌僑 / 6214 精誠,AI快取
+2026-12-24,CDW,CDW Corporation,Information Technology,Technology Distributors,188.06,1.73,1.05,229.5,IT通路與系統整合,2347 聯強 / 3044 健鼎 / 2476 鉅明,AI快取
+2026-12-24,WELL,Welltower,Real Estate,Health Care REITs,266.81,1.52,1.52,793.8,台灣醫療與資產租賃相關產業,9904 寶成 / 2912 統一超 / 1101 台泥,AI快取
+2026-12-24,AMT,American Tower,Real Estate,Telecom Tower REITs,204.29,1.55,1.55,533.2,網通與基地台基礎建設,2345 智邦 / 4906 正文 / 5388 中磊,AI快取
+2026-12-24,CCI,Crown Castle,Real Estate,Telecom Tower REITs,91.89,1.52,0.95,263.7,電信基地台與通訊租賃,2412 中華電 / 3045 台灣大哥大 / 4904 遠傳,AI快取
