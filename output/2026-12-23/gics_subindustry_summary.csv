@@ -1,0 +1,129 @@
+﻿GICS_Sector,GICS_Sub_Industry,Total_Count,New_High_Count,Tickers,New_High_Ratio_Pct
+Industrials,Data Processing & Outsourced Services,1,1,BR,100.0
+Communication Services,Integrated Telecommunication Services,2,1,VZ,50.0
+Industrials,Research & Consulting Services,2,1,VRSK,50.0
+Information Technology,Internet Services & Infrastructure,3,1,VRSN,33.33
+Real Estate,Health Care REITs,3,1,WELL,33.33
+Real Estate,Telecom Tower REITs,3,1,AMT,33.33
+Information Technology,Systems Software,7,2,"FTNT, PANW",28.57
+Communication Services,Movies & Entertainment,5,1,DIS,20.0
+Information Technology,Communications Equipment,6,1,ANET,16.67
+Financials,Transaction & Payment Processing Services,9,1,V,11.11
+Health Care,Health Care Equipment,16,0,,0.0
+Information Technology,Application Software,15,0,,0.0
+Information Technology,Semiconductors,15,0,,0.0
+Utilities,Electric Utilities,15,0,,0.0
+Industrials,Industrial Machinery & Supplies & Components,14,0,,0.0
+Financials,Asset Management & Custody Banks,12,0,,0.0
+Industrials,Aerospace & Defense,12,0,,0.0
+Utilities,Multi-Utilities,12,0,,0.0
+Information Technology,"Technology Hardware, Storage & Peripherals",10,0,,0.0
+Energy,Oil & Gas Exploration & Production,9,0,,0.0
+Financials,Financial Exchanges & Data,9,0,,0.0
+Consumer Discretionary,"Hotels, Resorts & Cruise Lines",8,0,,0.0
+Consumer Staples,Packaged Foods & Meats,8,0,,0.0
+Financials,Property & Casualty Insurance,8,0,,0.0
+Health Care,Biotechnology,8,0,,0.0
+Health Care,Life Sciences Tools & Services,8,0,,0.0
+Financials,Diversified Banks,7,0,,0.0
+Health Care,Pharmaceuticals,7,0,,0.0
+Industrials,Building Products,7,0,,0.0
+Consumer Discretionary,Restaurants,6,0,,0.0
+Financials,Insurance Brokers,6,0,,0.0
+Financials,Investment Banking & Brokerage,6,0,,0.0
+Financials,Regional Banks,6,0,,0.0
+Industrials,Electrical Components & Equipment,6,0,,0.0
+Materials,Specialty Chemicals,6,0,,0.0
+Consumer Staples,Consumer Staples Merchandise Retail,5,0,,0.0
+Financials,Life & Health Insurance,5,0,,0.0
+Health Care,Health Care Services,5,0,,0.0
+Information Technology,Semiconductor Materials & Equipment,5,0,,0.0
+Materials,Paper & Plastic Packaging Products & Materials,5,0,,0.0
+Real Estate,Multi-Family Residential REITs,5,0,,0.0
+Real Estate,Retail REITs,5,0,,0.0
+Communication Services,Interactive Media & Services,4,0,,0.0
+Consumer Discretionary,"Apparel, Accessories & Luxury Goods",4,0,,0.0
+Consumer Discretionary,Homebuilding,4,0,,0.0
+Consumer Staples,Household Products,4,0,,0.0
+Consumer Staples,Soft Drinks & Non-alcoholic Beverages,4,0,,0.0
+Energy,Oil & Gas Storage & Transportation,4,0,,0.0
+Health Care,Health Care Distributors,4,0,,0.0
+Health Care,Managed Health Care,4,0,,0.0
+Industrials,Air Freight & Logistics,4,0,,0.0
+Industrials,Construction & Engineering,4,0,,0.0
+Industrials,Construction Machinery & Heavy Transportation Equipment,4,0,,0.0
+Industrials,Environmental & Facilities Services,4,0,,0.0
+Information Technology,Electronic Equipment & Instruments,4,0,,0.0
+Information Technology,IT Consulting & Other Services,4,0,,0.0
+Consumer Discretionary,Automobile Manufacturers,3,0,,0.0
+Consumer Discretionary,Automotive Retail,3,0,,0.0
+Consumer Discretionary,Casinos & Gaming,3,0,,0.0
+Energy,Oil & Gas Equipment & Services,3,0,,0.0
+Energy,Oil & Gas Refining & Marketing,3,0,,0.0
+Financials,Consumer Finance,3,0,,0.0
+Financials,Multi-line Insurance,3,0,,0.0
+Health Care,Health Care Supplies,3,0,,0.0
+Industrials,Diversified Support Services,3,0,,0.0
+Industrials,Industrial Conglomerates,3,0,,0.0
+Industrials,Passenger Airlines,3,0,,0.0
+Industrials,Rail Transportation,3,0,,0.0
+Industrials,Trading Companies & Distributors,3,0,,0.0
+Information Technology,Electronic Components,3,0,,0.0
+Information Technology,Electronic Manufacturing Services,3,0,,0.0
+Materials,Construction Materials,3,0,,0.0
+Communication Services,Advertising,2,0,,0.0
+Communication Services,Broadcasting,2,0,,0.0
+Communication Services,Cable & Satellite,2,0,,0.0
+Communication Services,Publishing,2,0,,0.0
+Communication Services,Wireless Telecommunication Services,2,0,,0.0
+Consumer Discretionary,Apparel Retail,2,0,,0.0
+Consumer Discretionary,Broadline Retail,2,0,,0.0
+Consumer Discretionary,Home Improvement Retail,2,0,,0.0
+Consumer Discretionary,Other Specialty Retail,2,0,,0.0
+Consumer Staples,Agricultural Products & Services,2,0,,0.0
+Consumer Staples,Distillers & Vintners,2,0,,0.0
+Consumer Staples,Food Retail,2,0,,0.0
+Consumer Staples,Personal Care Products,2,0,,0.0
+Consumer Staples,Tobacco,2,0,,0.0
+Energy,Integrated Oil & Gas,2,0,,0.0
+Health Care,Health Care Facilities,2,0,,0.0
+Health Care,Health Care Technology,2,0,,0.0
+Industrials,Cargo Ground Transportation,2,0,,0.0
+Industrials,Heavy Electrical Equipment,2,0,,0.0
+Industrials,Human Resource & Employment Services,2,0,,0.0
+Materials,Fertilizers & Agricultural Chemicals,2,0,,0.0
+Materials,Industrial Gases,2,0,,0.0
+Materials,Steel,2,0,,0.0
+Real Estate,Data Center REITs,2,0,,0.0
+Real Estate,Hotel & Resort REITs,2,0,,0.0
+Real Estate,Office REITs,2,0,,0.0
+Real Estate,Real Estate Services,2,0,,0.0
+Real Estate,Self-Storage REITs,2,0,,0.0
+Communication Services,Interactive Home Entertainment,1,0,,0.0
+Consumer Discretionary,Automotive Parts & Equipment,1,0,,0.0
+Consumer Discretionary,Computer & Electronics Retail,1,0,,0.0
+Consumer Discretionary,Consumer Electronics,1,0,,0.0
+Consumer Discretionary,Distributors,1,0,,0.0
+Consumer Discretionary,Footwear,1,0,,0.0
+Consumer Discretionary,Homefurnishing Retail,1,0,,0.0
+Consumer Discretionary,Household Appliances,1,0,,0.0
+Consumer Discretionary,Leisure Products,1,0,,0.0
+Consumer Discretionary,Specialized Consumer Services,1,0,,0.0
+Consumer Staples,Food Distributors,1,0,,0.0
+Financials,Commercial & Residential Mortgage Finance,1,0,,0.0
+Financials,Multi-Sector Holdings,1,0,,0.0
+Financials,Reinsurance,1,0,,0.0
+Industrials,Agricultural & Farm Machinery,1,0,,0.0
+Industrials,Passenger Ground Transportation,1,0,,0.0
+Information Technology,Technology Distributors,1,0,,0.0
+Materials,Commodity Chemicals,1,0,,0.0
+Materials,Copper,1,0,,0.0
+Materials,Gold,1,0,,0.0
+Materials,"Metal, Glass & Plastic Containers",1,0,,0.0
+Real Estate,Industrial REITs,1,0,,0.0
+Real Estate,Other Specialized REITs,1,0,,0.0
+Real Estate,Single-Family Residential REITs,1,0,,0.0
+Real Estate,Timber REITs,1,0,,0.0
+Utilities,Gas Utilities,1,0,,0.0
+Utilities,Independent Power Producers & Energy Traders,1,0,,0.0
+Utilities,Water Utilities,1,0,,0.0
