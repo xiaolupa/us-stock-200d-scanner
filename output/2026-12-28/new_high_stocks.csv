@@ -1,0 +1,15 @@
+﻿Date,Symbol,Security,GICS_Sector,GICS_Sub_Industry,Close,Return_1D_Pct,Breakout_Above_Prev_High_Pct,Avg_Dollar_Vol_20D_M,TW_Theme,TW_Stocks,TW_Match_Level
+2026-12-28,VZ,Verizon,Communication Services,Integrated Telecommunication Services,51.33,0.08,0.08,1078.0,電信服務,2412 中華電 / 3045 台灣大 / 4904 遠傳,AI快取
+2026-12-28,DRI,Darden Restaurants,Consumer Discretionary,Restaurants,245.98,0.46,0.25,287.5,餐飲連鎖集團,2727 王品 / 2753 八方雲集 / 1259 菓子餅乾,AI快取
+2026-12-28,DG,Dollar General,Consumer Staples,Consumer Staples Merchandise Retail,144.42,3.52,1.96,400.0,台灣零售及量販通路,2912 統一超 / 5904 寶雅 / 9944 新麗,AI快取
+2026-12-28,COR,Cencora,Health Care,Health Care Distributors,365.36,0.57,0.55,504.7,台灣醫療通路及生技配銷,4109 穆拉德加添 / 1734 大樹 / 4147 中裕,AI快取
+2026-12-28,UHS,Universal Health Services,Health Care,Health Care Facilities,198.41,0.18,0.02,134.7,台灣醫療服務及醫院類股,1789 神隆 / 4123 晟德 / 1795 美時,AI快取
+2026-12-28,CTAS,Cintas,Industrials,Diversified Support Services,229.5,0.52,0.4,510.6,台灣工業服務與環保清潔,8341 日友 / 9933 中鼎 / 2732 六角,AI快取
+2026-12-28,PTC,PTC Inc.,Information Technology,Application Software,196.95,0.01,0.01,252.7,工業軟體與PLM,2474 可成 / 2382 廣達 / 2317 鴻海,AI快取
+2026-12-28,MSI,Motorola Solutions,Information Technology,Communications Equipment,569.8,0.19,0.19,605.1,網通與無線通訊設備,2345 智邦 / 5388 中磊 / 3556 禾瑞亞 / 4906 正文,AI快取
+2026-12-28,ANET,Arista Networks,Information Technology,Communications Equipment,234.69,0.06,0.06,1555.0,高速資料中心交換器,2345 智邦 / 2368 金像電 / 2383 台光電 / 3163 波若威 / 3363 上詮,個股
+2026-12-28,VRSN,Verisign,Information Technology,Internet Services & Infrastructure,343.37,0.29,0.29,305.2,資訊服務與網域名稱,2471 資通 / 3029 零壹 / 2453 凌群 / 6183 關貿,AI快取
+2026-12-28,FTNT,Fortinet,Information Technology,Systems Software,202.79,0.32,0.32,1152.9,資訊安全與網通資安,2345 智邦 / 3556 禾瑞亞 / 6806 森崴能源 / 3032 偉訓,AI快取
+2026-12-28,CDW,CDW Corporation,Information Technology,Technology Distributors,188.68,0.33,0.33,230.2,IT通路與系統整合,2347 聯強 / 3044 健鼎 / 2476 鉅明,AI快取
+2026-12-28,NUE,Nucor,Materials,Steel,278.66,1.05,0.36,390.3,台灣鋼鐵與型鋼大廠,2002 中鋼 / 2014 中鴻 / 2015 豐興,AI快取
+2026-12-28,AMT,American Tower,Real Estate,Telecom Tower REITs,204.34,0.02,0.02,540.1,網通與基地台基礎建設,2345 智邦 / 4906 正文 / 5388 中磊,AI快取
