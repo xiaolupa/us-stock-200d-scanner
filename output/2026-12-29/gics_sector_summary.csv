@@ -1,0 +1,12 @@
+﻿GICS_Sector,Total_Count,New_High_Count,Tickers,New_High_Ratio_Pct
+Communication Services,22,3,"FOXA, FOX, VZ",13.64
+Information Technology,76,8,"OKTA, PTC, CSCO, MSI, VRSN, FTNT, GEN, PANW",10.53
+Health Care,59,5,"COR, MCK, DGX, TMO, DHR",8.47
+Energy,21,1,TRGP,4.76
+Materials,24,1,NUE,4.17
+Industrials,81,2,"CTAS, ADP",2.47
+Consumer Discretionary,48,1,DRI,2.08
+Financials,77,1,CME,1.3
+Consumer Staples,32,0,,0.0
+Real Estate,30,0,,0.0
+Utilities,30,0,,0.0
